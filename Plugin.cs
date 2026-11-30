@@ -24,6 +24,8 @@ namespace HardcoreLoot
         public static bool pmc;
         public static bool scav;
         public static bool magazines;
+        public static bool looseAmmo;
+        public static bool boxedAmmo;
         public static bool rigContents;
         public static bool pocketContents;
         public static bool slotDogtag;

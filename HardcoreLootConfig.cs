@@ -36,6 +36,8 @@ namespace HardcoreLoot
 
         private const string LootConfig = "4. Unlootable Items and Contents";
         private static ConfigEntry<bool> _magazines;
+        private static ConfigEntry<bool> _looseAmmo;
+        private static ConfigEntry<bool> _boxedAmmo;
         private static ConfigEntry<bool> _rigContents;
         private static ConfigEntry<bool> _pocketContents;
         private static ConfigEntry<bool> _backpackContents;
@@ -71,6 +73,8 @@ namespace HardcoreLoot
 
             // Contents
             _magazines = config.Bind(LootConfig, "Magazines and Loaded Ammo", true, new ConfigDescription("Prevent looting magazines or unloading their ammo on eligible corpses. Also blocks taking gear that contains a magazine.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _looseAmmo = config.Bind(LootConfig, "Loose Ammo", true, new ConfigDescription("Prevent looting loose rounds and stacks of ammo on eligible corpses. Also blocks taking gear that contains loose ammo.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _boxedAmmo = config.Bind(LootConfig, "Boxed Ammo", false, new ConfigDescription("Prevent taking or unpacking ammo boxes on eligible corpses. Also blocks taking gear that contains an ammo box.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _rigContents = config.Bind(LootConfig, "Rig Contents", false, new ConfigDescription("Prevent looting items from equipped rigs on eligible corpses. The rig can only be taken while empty and its slot allows looting.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _pocketContents = config.Bind(LootConfig, "Pocket Contents", false, new ConfigDescription("Prevent looting items from pockets on eligible corpses.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _backpackContents = config.Bind(LootConfig, "Backpack Contents", false, new ConfigDescription("Prevent looting items from equipped backpacks on eligible corpses. The backpack can only be taken while empty and its slot allows looting.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
@@ -153,6 +157,8 @@ namespace HardcoreLoot
             Plugin.scav = _scav.Value;
             
             Plugin.magazines = _magazines.Value;
+            Plugin.looseAmmo = _looseAmmo.Value;
+            Plugin.boxedAmmo = _boxedAmmo.Value;
             Plugin.rigContents = _rigContents.Value;
             Plugin.pocketContents = _pocketContents.Value;
             Plugin.backpackContents = _backpackContents.Value;

@@ -81,12 +81,23 @@ namespace HardcoreLoot.Patches
                 return true;
             }
 
+            var checkAmmo = Plugin.looseAmmo || Plugin.boxedAmmo;
+            if (checkAmmo && IsProtectedAmmo(item, from))
+            {
+                return true;
+            }
+
             var protectContents = AreContentsProtected(equippedSlot);
-            if (protectContents || Plugin.magazines)
+            if (protectContents || Plugin.magazines || checkAmmo)
             {
                 foreach (var child in item.GetAllItems())
                 {
-                    if (protectContents && child != item || Plugin.magazines && child is Magazine)
+                    if (child == item)
+                    {
+                        continue;
+                    }
+
+                    if (protectContents || Plugin.magazines && child is Magazine || checkAmmo && IsProtectedAmmo(child, child.CurrentAddress))
                     {
                         return true;
                     }
@@ -108,6 +119,34 @@ namespace HardcoreLoot.Patches
             }
 
             return false;
+        }
+
+        private static bool IsProtectedAmmo(Item item, ItemAddress address)
+        {
+            if (item is AmmoBox)
+            {
+                return Plugin.boxedAmmo;
+            }
+
+            if (item is not Ammo || address == null)
+            {
+                return false;
+            }
+
+            foreach (var parent in address.GetAllParentItems())
+            {
+                if (parent is AmmoBox)
+                {
+                    return Plugin.boxedAmmo;
+                }
+
+                if (parent is Magazine || parent is Weapon)
+                {
+                    return false;
+                }
+            }
+
+            return Plugin.looseAmmo;
         }
 
         private static string GetEquipmentSlot(ItemAddress address, InventoryEquipment equipment)
