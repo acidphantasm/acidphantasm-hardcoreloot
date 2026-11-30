@@ -1,10 +1,13 @@
 ﻿using BepInEx.Configuration;
 using System.Collections.Generic;
+using System;
 
 namespace HardcoreLoot
 {
     internal static class HardcoreLootConfig
     {
+        internal static event Action SettingsApplied;
+        
         private static int _loadOrder = 100;
         private static readonly Dictionary<ConfigEntryBase, object> RaidSettings = new();
         private static ConfigFile _config;
@@ -15,7 +18,11 @@ namespace HardcoreLoot
         private static ConfigEntry<bool> _allowQuestTurnIns;
         private static ConfigEntry<bool> _lockSettingsDuringRaid;
         
-        private const string SlotConfig = "2. Unlootable Slots";
+        private const string SideConfig = "2. Corpse Owner";
+        private static ConfigEntry<bool> _pmc;
+        private static ConfigEntry<bool> _scav;
+        
+        private const string SlotConfig = "3. Unlootable Slots";
         private static ConfigEntry<bool> _slotPrimary;
         private static ConfigEntry<bool> _slotSecondPrimary;
         private static ConfigEntry<bool> _slotHolster;
@@ -29,10 +36,6 @@ namespace HardcoreLoot
         private static ConfigEntry<bool> _slotRig;
         private static ConfigEntry<bool> _slotBackpack;
         private static ConfigEntry<bool> _slotDogtag;
-        
-        private const string SideConfig = "3. Applicable Factions";
-        private static ConfigEntry<bool> _pmc;
-        private static ConfigEntry<bool> _scav;
 
         private const string LootConfig = "4. Unlootable Items and Contents";
         private static ConfigEntry<bool> _magazines;
@@ -45,7 +48,8 @@ namespace HardcoreLoot
         private const string ChanceConfig = "5. Luck Based Options";
         private static ConfigEntry<int> _slotUnlockChance;
         private static ConfigEntry<int> _maxUnlockedSlots;
-
+        private static ConfigEntry<bool> _showSlotLockIcons;
+        
         public static void InitConfig(ConfigFile config)
         {
             _config = config;
@@ -54,26 +58,27 @@ namespace HardcoreLoot
             _enable = config.Bind(ConfigGeneral, "Enable Mod", true, new ConfigDescription("Enable or disable this mod.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _fullUnlootable = config.Bind(ConfigGeneral, "Enable Full Unlootable", false, new ConfigDescription("Enable or disable fully unlootable AI Corpses.\n\nCorpses lose the interact prompt if enabled.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _allowQuestTurnIns = config.Bind(ConfigGeneral, "Allow Quest Items", true, new ConfigDescription("Allow selected quest turn-in items on protected corpses. Full corpse protection and container contents rules still apply.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _showSlotLockIcons = config.Bind(ConfigGeneral, "Show Slot Lock Icons", true, new ConfigDescription("Show a closed lock on protected bot loot and an open lock when a chance roll or quest exception makes it lootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _lockSettingsDuringRaid = config.Bind(ConfigGeneral, "Lock Settings During Raid", true, new ConfigDescription("Whether or not to lock configuration changes during raid. \n\nIf this is enabled you cannot eat your dirty little cheese by changing settings while in raid just because you saw something shiny.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            
+            // Sides
+            _pmc = config.Bind(SideConfig, "All Pmc", true, new ConfigDescription("Unlootable config applies to all Pmc Corpses.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _scav = config.Bind(SideConfig, "All Non-Pmc", false, new ConfigDescription("Unlootable config applies to all Non-Pmc Corpses.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
 
             // Slot Settings
-            _slotPrimary = config.Bind(SlotConfig, "Primary Weapon Slot", true, new ConfigDescription("Enable to mark slot and contents unlootable", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _slotSecondPrimary = config.Bind(SlotConfig, "Secondary Weapon Slot", true, new ConfigDescription("Enable to mark slot and contents unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _slotHolster = config.Bind(SlotConfig, "Holster Slot", true, new ConfigDescription("Enable to mark slot and contents unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _slotMelee = config.Bind(SlotConfig, "Melee Slot", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _slotFacecover = config.Bind(SlotConfig, "Facecover Slot", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _slotEarpiece = config.Bind(SlotConfig, "Earpiece Slot", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _slotEyewear = config.Bind(SlotConfig, "Eyewear Slot", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _slotArmband = config.Bind(SlotConfig, "Armband Slot", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _slotHelmet = config.Bind(SlotConfig, "Helmet Slot", true, new ConfigDescription("Enable to mark slot and contents unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _slotArmour = config.Bind(SlotConfig, "Armour Slot", true, new ConfigDescription("Enable to mark slot and contents unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _slotRig = config.Bind(SlotConfig, "Rig Slot", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _slotBackpack = config.Bind(SlotConfig, "Backpack Slot", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _slotDogtag = config.Bind(SlotConfig, "Dogtag Slot", false, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-
-            // Sides
-            _pmc = config.Bind(SideConfig, "All PMC", true, new ConfigDescription("Unlootable config applies to all PMC Corpses.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _scav = config.Bind(SideConfig, "All Non-PMC", false, new ConfigDescription("Unlootable config applies to all Non-PMC Corpses.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _slotPrimary = config.Bind(SlotConfig, "Primary Weapon", true, new ConfigDescription("Enable to mark slot and contents unlootable", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _slotSecondPrimary = config.Bind(SlotConfig, "Secondary Weapon", true, new ConfigDescription("Enable to mark slot and contents unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _slotHolster = config.Bind(SlotConfig, "Holster", true, new ConfigDescription("Enable to mark slot and contents unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _slotMelee = config.Bind(SlotConfig, "Melee", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _slotFacecover = config.Bind(SlotConfig, "Facecover", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _slotEarpiece = config.Bind(SlotConfig, "Earpiece", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _slotEyewear = config.Bind(SlotConfig, "Eyewear", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _slotArmband = config.Bind(SlotConfig, "Armband", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _slotHelmet = config.Bind(SlotConfig, "Helmet", true, new ConfigDescription("Enable to mark slot and contents unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _slotArmour = config.Bind(SlotConfig, "Armour", true, new ConfigDescription("Enable to mark slot and contents unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _slotRig = config.Bind(SlotConfig, "Rig", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _slotBackpack = config.Bind(SlotConfig, "Backpack", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _slotDogtag = config.Bind(SlotConfig, "Dogtag", false, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
 
             // Contents
             _magazines = config.Bind(LootConfig, "Magazines and Loaded Ammo", true, new ConfigDescription("Prevent looting magazines or unloading ammo on eligible corpses. Also blocks taking gear that contains a magazine. \n\n If weapon slots are allowed, the weapon can still be taken even if this is enabled. You cannot unload the magazine from the weapon until after you've taken it.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
@@ -140,6 +145,7 @@ namespace HardcoreLoot
             }
 
             ApplySettings();
+            SettingsApplied?.Invoke();
         }
 
         private static void ApplySettings()
@@ -147,6 +153,10 @@ namespace HardcoreLoot
             Plugin.enable = _enable.Value;
             Plugin.fullUnlootable = _fullUnlootable.Value;
             Plugin.allowQuestTurnIns = _allowQuestTurnIns.Value;
+            Plugin.showSlotLockIcons = _showSlotLockIcons.Value;
+            
+            Plugin.pmc = _pmc.Value;
+            Plugin.scav = _scav.Value;
             
             Plugin.slotPrimary = _slotPrimary.Value;
             Plugin.slotSecondPrimary = _slotSecondPrimary.Value;
@@ -161,9 +171,6 @@ namespace HardcoreLoot
             Plugin.slotRig = _slotRig.Value;
             Plugin.slotBackpack = _slotBackpack.Value;
             Plugin.slotDogtag = _slotDogtag.Value;
-            
-            Plugin.pmc = _pmc.Value;
-            Plugin.scav = _scav.Value;
             
             Plugin.magazines = _magazines.Value;
             Plugin.looseAmmo = _looseAmmo.Value;

@@ -3,6 +3,7 @@ using Diz.LanguageExtensions;
 using EFT;
 using EFT.InventoryLogic;
 using HarmonyLib;
+using HardcoreLoot.Models;
 using HardcoreLoot.Utils;
 using SPT.Reflection.Patching;
 using System.Collections.Generic;
@@ -31,7 +32,39 @@ namespace HardcoreLoot.Patches
 
         internal static bool IsRestrictedCorpse(CorpseItemController owner)
         {
-            return BotCorpses.ContainsKey(owner) && AppliesTo(owner.Side);
+            return IsRegisteredCorpse(owner) && AppliesTo(owner.Side);
+        }
+
+        internal static bool IsRegisteredCorpse(CorpseItemController owner)
+        {
+            return BotCorpses.ContainsKey(owner);
+        }
+
+        internal static SlotLockState GetItemLockState(Item item, CorpseItemController owner)
+        {
+            if (!Plugin.enable 
+                || !Plugin.showSlotLockIcons 
+                || !AppliesTo(owner.Side) 
+                || !BotCorpses.TryGetValue(owner, out var unlockedSlots)
+                || owner.RootItem is not InventoryEquipment equipment)
+            {
+                return SlotLockState.None;
+            }
+
+            var address = item?.CurrentAddress;
+            if (address == null || address.GetOwner() != owner)
+            {
+                return SlotLockState.None;
+            }
+
+            if (Plugin.fullUnlootable || IsProtectedLoot(item, address, equipment, unlockedSlots))
+            {
+                return SlotLockState.Locked;
+            }
+
+            return (unlockedSlots != null || IsQuestTurnIn(item)) && IsProtectedLoot(item, address, equipment, null, false)
+                ? SlotLockState.Unlocked
+                : SlotLockState.None;
         }
 
         protected override MethodBase GetTargetMethod()
@@ -67,10 +100,10 @@ namespace HardcoreLoot.Patches
             __result = false;
         }
 
-        private static bool IsProtectedLoot(Item item, ItemAddress from, InventoryEquipment equipment, HashSet<string> unlockedSlots)
+        private static bool IsProtectedLoot(Item item, ItemAddress from, InventoryEquipment equipment, HashSet<string> unlockedSlots, bool allowQuestException = true)
         {
             var equippedSlot = GetEquipmentSlot(from, equipment);
-            var isQuestTurnIn = IsQuestTurnIn(item);
+            var isQuestTurnIn = allowQuestException && IsQuestTurnIn(item);
             if (isQuestTurnIn && item is not Backpack && item is not Vest)
             {
                 return false;

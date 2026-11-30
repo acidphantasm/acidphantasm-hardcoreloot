@@ -1,5 +1,6 @@
 using EFT;
 using HarmonyLib;
+using HardcoreLoot.Utils;
 using SPT.Reflection.Patching;
 using System.Reflection;
 // ReSharper disable InconsistentNaming
@@ -32,6 +33,12 @@ namespace HardcoreLoot.Patches
         private static void Prefix()
         {
             HardcoreLootConfig.LockRaidSettings();
+        }
+
+        [PatchPostfix]
+        private static void Postfix()
+        {
+            LootLockBadge.CacheSpritesOnRaidStart();
         }
     }
 }
