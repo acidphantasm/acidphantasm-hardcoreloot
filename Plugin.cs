@@ -1,9 +1,9 @@
-﻿using acidphantasm_hardcoreloot.Patches;
+using HardcoreLoot.Patches;
 using BepInEx;
 
-namespace acidphantasm_hardcoreloot
+namespace HardcoreLoot
 {
-    [BepInPlugin("com.acidphantasm.hardcoreloot", "acidphantasm-HardcoreLoot", "1.2.0")]
+    [BepInPlugin("com.acidphantasm.hardcoreloot", "acidphantasm-HardcoreLoot", "2.0.0")]
     public class Plugin : BaseUnityPlugin
     {
         public static bool enable;
@@ -22,18 +22,21 @@ namespace acidphantasm_hardcoreloot
         public static bool slotBackpack;
         public static bool pmc;
         public static bool scav;
+        public static bool magazines;
+        public static bool rigContents;
+        public static bool pocketContents;
+        public static bool slotDogtag;
+        public static bool backpackContents;
 
         private void Awake()
         {
-            Logger.LogInfo("[HardcoreLoot] loading...");
-
             HardcoreLootConfig.InitConfig(Config);
 
-            new ItemTemplatePrefixPatch().Enable();
-            new IsUnlootableFromPrefixPatch().Enable();
-            new PlayerOnDeadPostfixPatch().Enable();
-
-            Logger.LogInfo("[HardcoreLoot] loaded!");
+            new CanModifyItemPatch().Enable();
+            new PlayerOnDeadPatch().Enable();
+            new GetAvailableActionsPatch().Enable();
+            new GameWorldStartedPatch().Enable();
+            new GameWorldDisposePatch().Enable();
         }
     }
 }

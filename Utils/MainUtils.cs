@@ -1,19 +1,14 @@
-﻿using EFT;
 using Comfort.Common;
+using EFT;
 
-namespace acidphantasm_hardcoreloot.Utils
+namespace HardcoreLoot.Utils
 {
-    public static class MainUtils
+    internal static class MainUtils
     {
-        public static Player GetMainPlayer()
+        internal static bool IsGroupedWithMainPlayer(this Player player)
         {
-            var gameWorld = Singleton<GameWorld>.Instance;
-            return gameWorld?.MainPlayer;
-        }
-        public static bool IsGroupedWithMainPlayer(this Player player)
-        {
-            var mainPlayerGroupId = GetMainPlayer().GroupId;
-            return !string.IsNullOrEmpty(mainPlayerGroupId) && player.GroupId == mainPlayerGroupId;
+            var groupId = Singleton<GameWorld>.Instance?.MainPlayer?.GroupId;
+            return !string.IsNullOrEmpty(groupId) && player.GroupId == groupId;
         }
     }
 }
