@@ -90,6 +90,8 @@ namespace HardcoreLoot.Patches
             var protectContents = AreContentsProtected(equippedSlot);
             if (protectContents || Plugin.magazines || checkAmmo)
             {
+                var fittedMagazine = Plugin.magazines && item is Weapon weapon ? weapon.GetCurrentMagazine() : null;
+
                 foreach (var child in item.GetAllItems())
                 {
                     if (child == item)
@@ -97,7 +99,7 @@ namespace HardcoreLoot.Patches
                         continue;
                     }
 
-                    if (protectContents || Plugin.magazines && child is Magazine || checkAmmo && IsProtectedAmmo(child, child.CurrentAddress))
+                    if (protectContents || Plugin.magazines && child is Magazine && child != fittedMagazine || checkAmmo && IsProtectedAmmo(child, child.CurrentAddress))
                     {
                         return true;
                     }
@@ -112,7 +114,7 @@ namespace HardcoreLoot.Patches
                 }
 
                 var parentSlot = GetEquipmentSlot(parent.CurrentAddress, equipment);
-                if (AreContentsProtected(parentSlot) || (parent is Weapon && IsProtectedSlot(parentSlot)))
+                if (AreContentsProtected(parentSlot) || parent is Weapon && IsProtectedSlot(parentSlot))
                 {
                     return true;
                 }
