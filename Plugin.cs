@@ -9,6 +9,8 @@ namespace HardcoreLoot
         public static bool enable;
         public static bool fullUnlootable;
         public static bool allowQuestTurnIns;
+        public static int slotUnlockChance;
+        public static int maxUnlockedSlots;
         public static bool slotPrimary;
         public static bool slotSecondPrimary;
         public static bool slotHolster;

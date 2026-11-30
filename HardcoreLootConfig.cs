@@ -42,15 +42,19 @@ namespace HardcoreLoot
         private static ConfigEntry<bool> _pocketContents;
         private static ConfigEntry<bool> _backpackContents;
 
+        private const string ChanceConfig = "5. Luck Based Options";
+        private static ConfigEntry<int> _slotUnlockChance;
+        private static ConfigEntry<int> _maxUnlockedSlots;
+
         public static void InitConfig(ConfigFile config)
         {
             _config = config;
 
             // General Settings
             _enable = config.Bind(ConfigGeneral, "Enable Mod", true, new ConfigDescription("Enable or disable this mod.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _fullUnlootable = config.Bind(ConfigGeneral, "Enable Full Unlootable", false, new ConfigDescription("Enable or disable fully unlootable AI Corpses.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _fullUnlootable = config.Bind(ConfigGeneral, "Enable Full Unlootable", false, new ConfigDescription("Enable or disable fully unlootable AI Corpses.\n\nCorpses lose the interact prompt if enabled.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _allowQuestTurnIns = config.Bind(ConfigGeneral, "Allow Quest Items", true, new ConfigDescription("Allow selected quest turn-in items on protected corpses. Full corpse protection and container contents rules still apply.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _lockSettingsDuringRaid = config.Bind(ConfigGeneral, "Lock Settings During Raid", true, new ConfigDescription("Whether or not to lock any configuration changes during raid. \n\nIf this is enabled you cannot eat your dirty little cheese by changing settings while in raid just because you saw something shiny.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _lockSettingsDuringRaid = config.Bind(ConfigGeneral, "Lock Settings During Raid", true, new ConfigDescription("Whether or not to lock configuration changes during raid. \n\nIf this is enabled you cannot eat your dirty little cheese by changing settings while in raid just because you saw something shiny.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
 
             // Slot Settings
             _slotPrimary = config.Bind(SlotConfig, "Primary Weapon Slot", true, new ConfigDescription("Enable to mark slot and contents unlootable", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
@@ -72,12 +76,16 @@ namespace HardcoreLoot
             _scav = config.Bind(SideConfig, "All Non-PMC", false, new ConfigDescription("Unlootable config applies to all Non-PMC Corpses.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
 
             // Contents
-            _magazines = config.Bind(LootConfig, "Magazines and Loaded Ammo", true, new ConfigDescription("Prevent looting magazines or unloading their ammo on eligible corpses. Also blocks taking gear that contains a magazine. \n\n If weapon slots are allowed, the weapon can still be taken even if this is enabled. You cannot unload the magazine from the weapon until after you've taken it.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _magazines = config.Bind(LootConfig, "Magazines and Loaded Ammo", true, new ConfigDescription("Prevent looting magazines or unloading ammo on eligible corpses. Also blocks taking gear that contains a magazine. \n\n If weapon slots are allowed, the weapon can still be taken even if this is enabled. You cannot unload the magazine from the weapon until after you've taken it.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _looseAmmo = config.Bind(LootConfig, "Loose Ammo", true, new ConfigDescription("Prevent looting loose rounds and stacks of ammo on eligible corpses. Also blocks taking gear that contains loose ammo.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _boxedAmmo = config.Bind(LootConfig, "Boxed Ammo", false, new ConfigDescription("Prevent taking or unpacking ammo boxes on eligible corpses. Also blocks taking gear that contains an ammo box.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _rigContents = config.Bind(LootConfig, "Rig Contents", false, new ConfigDescription("Prevent looting items from equipped rigs on eligible corpses. The rig can only be taken while empty and its slot allows looting.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _pocketContents = config.Bind(LootConfig, "Pocket Contents", false, new ConfigDescription("Prevent looting items from pockets on eligible corpses.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _backpackContents = config.Bind(LootConfig, "Backpack Contents", false, new ConfigDescription("Prevent looting items from equipped backpacks on eligible corpses. The backpack can only be taken while empty and its slot allows looting.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            
+            // Luck
+            _slotUnlockChance = config.Bind(ChanceConfig, "Slot Unlock Chance", 0, new ConfigDescription("Percent chance for each occupied, protected equipment slot to unlock when a bot dies.", new AcceptableValueRange<int>(0, 100), new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _maxUnlockedSlots = config.Bind(ChanceConfig, "Max Unlocked Slots per Corpse", 3, new ConfigDescription("Maximum number of protected equipment slots that can unlock on each corpse.", new AcceptableValueRange<int>(0, 10), new ConfigurationManagerAttributes { Order = _loadOrder-- }));
 
             ApplySettings();
             config.SettingChanged += Hardcore_SettingChanged;
@@ -139,6 +147,7 @@ namespace HardcoreLoot
             Plugin.enable = _enable.Value;
             Plugin.fullUnlootable = _fullUnlootable.Value;
             Plugin.allowQuestTurnIns = _allowQuestTurnIns.Value;
+            
             Plugin.slotPrimary = _slotPrimary.Value;
             Plugin.slotSecondPrimary = _slotSecondPrimary.Value;
             Plugin.slotHolster = _slotHolster.Value;
@@ -162,6 +171,9 @@ namespace HardcoreLoot
             Plugin.rigContents = _rigContents.Value;
             Plugin.pocketContents = _pocketContents.Value;
             Plugin.backpackContents = _backpackContents.Value;
+            
+            Plugin.slotUnlockChance = _slotUnlockChance.Value;
+            Plugin.maxUnlockedSlots = _maxUnlockedSlots.Value;
         }
     }
 }

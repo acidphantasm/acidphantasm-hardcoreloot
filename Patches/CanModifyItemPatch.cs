@@ -13,11 +13,15 @@ namespace HardcoreLoot.Patches
 {
     internal class CanModifyItemPatch : ModulePatch
     {
-        private static readonly HashSet<CorpseItemController> BotCorpses = [];
+        private static readonly Dictionary<CorpseItemController, HashSet<string>> BotCorpses = new();
+        private static readonly System.Random SlotRandom = new();
 
         internal static void Register(CorpseItemController owner)
         {
-            BotCorpses.Add(owner);
+            if (!BotCorpses.ContainsKey(owner))
+            {
+                BotCorpses.Add(owner, RollUnlockedSlots(owner));
+            }
         }
 
         internal static void Clear()
@@ -27,7 +31,7 @@ namespace HardcoreLoot.Patches
 
         internal static bool IsRestrictedCorpse(CorpseItemController owner)
         {
-            return BotCorpses.Contains(owner) && AppliesTo(owner.Side);
+            return BotCorpses.ContainsKey(owner) && AppliesTo(owner.Side);
         }
 
         protected override MethodBase GetTargetMethod()
@@ -51,9 +55,10 @@ namespace HardcoreLoot.Patches
             }
 
             if (from.GetOwner() is not CorpseItemController owner
-                || !IsRestrictedCorpse(owner)
+                || !BotCorpses.TryGetValue(owner, out var unlockedSlots)
+                || !AppliesTo(owner.Side)
                 || owner.RootItem is not InventoryEquipment equipment
-                || !Plugin.fullUnlootable && !IsProtectedLoot(item, from, equipment))
+                || !Plugin.fullUnlootable && !IsProtectedLoot(item, from, equipment, unlockedSlots))
             {
                 return;
             }
@@ -62,16 +67,16 @@ namespace HardcoreLoot.Patches
             __result = false;
         }
 
-        private static bool IsProtectedLoot(Item item, ItemAddress from, InventoryEquipment equipment)
+        private static bool IsProtectedLoot(Item item, ItemAddress from, InventoryEquipment equipment, HashSet<string> unlockedSlots)
         {
             var equippedSlot = GetEquipmentSlot(from, equipment);
-            var isQuestTurnIn = Plugin.allowQuestTurnIns && QuestTurnInItems.Contains(item.StringTemplateId);
+            var isQuestTurnIn = IsQuestTurnIn(item);
             if (isQuestTurnIn && item is not Backpack && item is not Vest)
             {
                 return false;
             }
 
-            if (!isQuestTurnIn && IsProtectedSlot(equippedSlot))
+            if (!isQuestTurnIn && IsLockedSlot(equippedSlot, unlockedSlots))
             {
                 return true;
             }
@@ -114,13 +119,23 @@ namespace HardcoreLoot.Patches
                 }
 
                 var parentSlot = GetEquipmentSlot(parent.CurrentAddress, equipment);
-                if (AreContentsProtected(parentSlot) || parent is Weapon && IsProtectedSlot(parentSlot))
+                if (AreContentsProtected(parentSlot) || parent is Weapon && IsLockedSlot(parentSlot, unlockedSlots))
                 {
                     return true;
                 }
             }
 
             return false;
+        }
+
+        private static bool IsQuestTurnIn(Item item)
+        {
+            return Plugin.allowQuestTurnIns && QuestTurnInItems.Contains(item.StringTemplateId);
+        }
+
+        private static bool IsLockedSlot(string slotId, HashSet<string> unlockedSlots)
+        {
+            return IsProtectedSlot(slotId) && (unlockedSlots == null || !unlockedSlots.Contains(slotId));
         }
 
         private static bool IsProtectedAmmo(Item item, ItemAddress address)
@@ -149,6 +164,49 @@ namespace HardcoreLoot.Patches
             }
 
             return Plugin.looseAmmo;
+        }
+        
+        private static HashSet<string> RollUnlockedSlots(CorpseItemController owner)
+        {
+            var chance = Plugin.slotUnlockChance;
+            var maximum = Plugin.maxUnlockedSlots;
+            
+            if (!Plugin.enable 
+                || chance <= 0 
+                || maximum <= 0 
+                || !AppliesTo(owner.Side)
+                || owner.RootItem is not InventoryEquipment equipment)
+            {
+                return null;
+            }
+
+            var successfulSlots = new List<string>();
+            foreach (var slot in equipment.Slots)
+            {
+                var item = slot.ContainedItem;
+                if (item != null && IsProtectedSlot(slot.ID) && !IsQuestTurnIn(item) && SlotRandom.Next(100) < chance)
+                {
+                    successfulSlots.Add(slot.ID);
+                }
+            }
+
+            if (successfulSlots.Count == 0)
+            {
+                return null;
+            }
+
+            var unlockedSlots = new HashSet<string>();
+            for (var index = 0; index < maximum && index < successfulSlots.Count; index++)
+            {
+                var selected = successfulSlots.Count > maximum ? SlotRandom.Next(index, successfulSlots.Count) : index;
+                var slotId = successfulSlots[selected];
+                
+                successfulSlots[selected] = successfulSlots[index];
+                successfulSlots[index] = slotId;
+                unlockedSlots.Add(slotId);
+            }
+
+            return unlockedSlots;
         }
 
         private static string GetEquipmentSlot(ItemAddress address, InventoryEquipment equipment)
