@@ -12,6 +12,7 @@ namespace HardcoreLoot
         private const string ConfigGeneral = "1. General";
         private static ConfigEntry<bool> _enable;
         private static ConfigEntry<bool> _fullUnlootable;
+        private static ConfigEntry<bool> _allowQuestTurnIns;
         private static ConfigEntry<bool> _lockSettingsDuringRaid;
         
         private const string SlotConfig = "2. Unlootable Slots";
@@ -46,6 +47,7 @@ namespace HardcoreLoot
             // General Settings
             _enable = config.Bind(ConfigGeneral, "Enable Mod", true, new ConfigDescription("Enable or disable this mod.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _fullUnlootable = config.Bind(ConfigGeneral, "Enable Full Unlootable", false, new ConfigDescription("Enable or disable fully unlootable AI Corpses.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _allowQuestTurnIns = config.Bind(ConfigGeneral, "Allow Quest Items", true, new ConfigDescription("Allow selected quest turn-in items on protected corpses. Full corpse protection and container contents rules still apply.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _lockSettingsDuringRaid = config.Bind(ConfigGeneral, "Lock Settings During Raid", true, new ConfigDescription("Whether or not to lock any configuration changes during raid. \n\nIf this is enabled you cannot eat your dirty little cheese by changing settings while in raid just because you saw something shiny.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
 
             // Slot Settings
@@ -61,7 +63,7 @@ namespace HardcoreLoot
             _slotArmour = config.Bind(SlotConfig, "Armour Slot", true, new ConfigDescription("Enable to mark slot and contents unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _slotRig = config.Bind(SlotConfig, "Rig Slot", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
             _slotBackpack = config.Bind(SlotConfig, "Backpack Slot", true, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
-            _slotDogtag = config.Bind(LootConfig, "Dogtag Slot", false, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
+            _slotDogtag = config.Bind(SlotConfig, "Dogtag Slot", false, new ConfigDescription("Enable to mark slot unlootable.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
 
             // Sides
             _pmc = config.Bind(SideConfig, "All PMC", true, new ConfigDescription("Unlootable config applies to all PMC Corpses.", null, new ConfigurationManagerAttributes { Order = _loadOrder-- }));
@@ -132,6 +134,7 @@ namespace HardcoreLoot
         {
             Plugin.enable = _enable.Value;
             Plugin.fullUnlootable = _fullUnlootable.Value;
+            Plugin.allowQuestTurnIns = _allowQuestTurnIns.Value;
             Plugin.slotPrimary = _slotPrimary.Value;
             Plugin.slotSecondPrimary = _slotSecondPrimary.Value;
             Plugin.slotHolster = _slotHolster.Value;

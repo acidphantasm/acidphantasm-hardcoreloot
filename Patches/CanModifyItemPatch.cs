@@ -3,6 +3,7 @@ using Diz.LanguageExtensions;
 using EFT;
 using EFT.InventoryLogic;
 using HarmonyLib;
+using HardcoreLoot.Utils;
 using SPT.Reflection.Patching;
 using System.Collections.Generic;
 using System.Reflection;
@@ -64,7 +65,13 @@ namespace HardcoreLoot.Patches
         private static bool IsProtectedLoot(Item item, ItemAddress from, InventoryEquipment equipment)
         {
             var equippedSlot = GetEquipmentSlot(from, equipment);
-            if (IsProtectedSlot(equippedSlot))
+            var isQuestTurnIn = Plugin.allowQuestTurnIns && QuestTurnInItems.Contains(item.StringTemplateId);
+            if (isQuestTurnIn && item is not Backpack && item is not Vest)
+            {
+                return false;
+            }
+
+            if (!isQuestTurnIn && IsProtectedSlot(equippedSlot))
             {
                 return true;
             }
