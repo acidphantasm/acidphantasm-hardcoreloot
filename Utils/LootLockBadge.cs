@@ -13,7 +13,7 @@ namespace HardcoreLoot.Utils
     {
         private const string ClosedLockName = "icon_lock";
         private const string OpenLockName = "icon_status_unlocked";
-        private static readonly Dictionary<ItemView, GameObject> Badges = new();
+        private static readonly Dictionary<ItemView, LootLockBadgeHover> Badges = new();
         private static readonly AccessTools.FieldRef<ItemView, CompositeDisposable> ItemViewLifetime = AccessTools.FieldRefAccess<ItemView, CompositeDisposable>("CompositeDisposable");
 
         private static Sprite _closedLock;
@@ -46,13 +46,18 @@ namespace HardcoreLoot.Utils
             }
         }
 
-        internal static void Show(ItemView itemView, Item item, RectTransform parent)
+        internal static bool IsPointerOverBadge(ItemView itemView)
+        {
+            return Badges.TryGetValue(itemView, out var badge) && badge.ContainsPointer();
+        }
+
+        internal static void Show(ItemView itemView, Item item)
         {
             if (Badges.TryGetValue(itemView, out var existingBadge))
             {
-                if (!existingBadge.activeSelf)
+                if (!existingBadge.gameObject.activeSelf)
                 {
-                    existingBadge.SetActive(true);
+                    existingBadge.gameObject.SetActive(true);
                 }
                 return;
             }
@@ -65,7 +70,7 @@ namespace HardcoreLoot.Utils
             var badge = new GameObject("Hardcore Loot Lock Badge", typeof(RectTransform), typeof(Image));
             var rect = (RectTransform)badge.transform;
             var topLeft = new Vector2(0f, 1f);
-            rect.SetParent(parent, false);
+            rect.SetParent(itemView.RectTransform, false);
             rect.anchorMin = topLeft;
             rect.anchorMax = topLeft;
             rect.pivot = topLeft;
@@ -73,15 +78,19 @@ namespace HardcoreLoot.Utils
             rect.sizeDelta = new Vector2(24f, 24f);
 
             var image = badge.GetComponent<Image>();
+            var hover = badge.AddComponent<LootLockBadgeHover>();
+            hover.Init(itemView, image);
             image.raycastTarget = false;
             image.preserveAspect = true;
 
             void Refresh()
             {
-                var state = CanModifyItemPatch.GetItemLockState(item, owner);
+                var state = CanModifyItemPatch.GetItemLockState(item, owner, out var reason);
                 if (state == SlotLockState.None)
                 {
                     image.enabled = false;
+                    image.raycastTarget = false;
+                    hover.SetReason(LootLockReason.None);
                     return;
                 }
 
@@ -89,9 +98,11 @@ namespace HardcoreLoot.Utils
                 image.sprite = locked ? _closedLock : _openLock;
                 image.color = locked ? new Color32(130, 40, 40, 255) : new Color32(120, 190, 140, 255);
                 image.enabled = image.sprite != null;
+                image.raycastTarget = image.enabled;
+                hover.SetReason(image.enabled ? reason : LootLockReason.None);
             }
 
-            Badges.Add(itemView, badge);
+            Badges.Add(itemView, hover);
             
             HardcoreLootConfig.SettingsApplied += Refresh;
             

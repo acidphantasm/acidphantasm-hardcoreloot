@@ -16,11 +16,11 @@ namespace HardcoreLoot.Patches
         }
 
         [PatchPostfix]
-        private static void Postfix(SlotView __instance, Item item, ItemView ___ItemView)
+        private static void Postfix(Item item, ItemView ___ItemView)
         {
-            if (___ItemView != null && __instance._slotPlace != null && item != null && !item.NotShownInSlot)
+            if (___ItemView != null && item != null && !item.NotShownInSlot)
             {
-                LootLockBadge.Show(___ItemView, item, __instance._slotPlace);
+                LootLockBadge.Show(___ItemView, item);
             }
         }
     }

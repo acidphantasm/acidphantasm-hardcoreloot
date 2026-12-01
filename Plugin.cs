@@ -52,6 +52,7 @@ namespace HardcoreLoot
             new GetAvailableActionsPatch().Enable();
             new CreateItemViewPatch().Enable();
             new GridItemViewUpdateInfoPatch().Enable();
+            new GridItemViewShowTooltipPatch().Enable();
             new GameWorldStartedPatch().Enable();
             new GameWorldDisposePatch().Enable();
         }

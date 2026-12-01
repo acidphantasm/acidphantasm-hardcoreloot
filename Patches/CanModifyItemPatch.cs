@@ -40,8 +40,10 @@ namespace HardcoreLoot.Patches
             return BotCorpses.ContainsKey(owner);
         }
 
-        internal static SlotLockState GetItemLockState(Item item, CorpseItemController owner)
+        internal static SlotLockState GetItemLockState(Item item, CorpseItemController owner, out LootLockReason reason)
         {
+            reason = LootLockReason.None;
+
             if (!Plugin.enable 
                 || !Plugin.showSlotLockIcons 
                 || !AppliesTo(owner.Side) 
@@ -57,14 +59,29 @@ namespace HardcoreLoot.Patches
                 return SlotLockState.None;
             }
 
-            if (Plugin.fullUnlootable || IsProtectedLoot(item, address, equipment, unlockedSlots))
+            reason = Plugin.fullUnlootable ? LootLockReason.FullCorpse : GetLootBlockReason(item, address, equipment, unlockedSlots, true, true);
+            if (reason != LootLockReason.None)
             {
                 return SlotLockState.Locked;
             }
 
-            return (unlockedSlots != null || IsQuestTurnIn(item)) && IsProtectedLoot(item, address, equipment, null, false)
-                ? SlotLockState.Unlocked
-                : SlotLockState.None;
+            var questTurnIn = IsQuestTurnIn(item);
+            if (unlockedSlots == null && !questTurnIn || GetLootBlockReason(item, address, equipment, null, false) == LootLockReason.None)
+            {
+                return SlotLockState.None;
+            }
+
+            var mainPlayerController = Singleton<GameWorld>.Instance?.MainPlayer?.InventoryController;
+            if (mainPlayerController == null || ItemManipulator.Remove(item, mainPlayerController, true).Failed)
+            {
+                return SlotLockState.None;
+            }
+
+            reason = questTurnIn && GetLootBlockReason(item, address, equipment, unlockedSlots, false) != LootLockReason.None
+                ? LootLockReason.QuestException
+                : LootLockReason.SlotRoll;
+            
+            return SlotLockState.Unlocked;
         }
 
         protected override MethodBase GetTargetMethod()
@@ -91,7 +108,7 @@ namespace HardcoreLoot.Patches
                 || !BotCorpses.TryGetValue(owner, out var unlockedSlots)
                 || !AppliesTo(owner.Side)
                 || owner.RootItem is not InventoryEquipment equipment
-                || !Plugin.fullUnlootable && !IsProtectedLoot(item, from, equipment, unlockedSlots))
+                || !Plugin.fullUnlootable && GetLootBlockReason(item, from, equipment, unlockedSlots) == LootLockReason.None)
             {
                 return;
             }
@@ -100,29 +117,41 @@ namespace HardcoreLoot.Patches
             __result = false;
         }
 
-        private static bool IsProtectedLoot(Item item, ItemAddress from, InventoryEquipment equipment, HashSet<string> unlockedSlots, bool allowQuestException = true)
+        private static LootLockReason GetLootBlockReason(Item item, ItemAddress from, InventoryEquipment equipment, HashSet<string> unlockedSlots,
+            bool allowQuestException = true, bool collectAllReasons = false)
         {
             var equippedSlot = GetEquipmentSlot(from, equipment);
             var isQuestTurnIn = allowQuestException && IsQuestTurnIn(item);
             if (isQuestTurnIn && item is not Backpack && item is not Vest)
             {
-                return false;
+                return LootLockReason.None;
             }
 
-            if (!isQuestTurnIn && IsLockedSlot(equippedSlot, unlockedSlots))
+            var reasons = LootLockReason.None;
+            bool StopAfter(LootLockReason reason)
             {
-                return true;
+                reasons |= reason;
+                return !collectAllReasons;
             }
 
-            if (Plugin.magazines && item is Magazine)
+            if (!isQuestTurnIn && IsLockedSlot(equippedSlot, unlockedSlots) && StopAfter(LootLockReason.EquipmentSlot))
             {
-                return true;
+                return reasons;
+            }
+
+            if (Plugin.magazines && item is Magazine && StopAfter(LootLockReason.Magazine))
+            {
+                return reasons;
             }
 
             var checkAmmo = Plugin.looseAmmo || Plugin.boxedAmmo;
-            if (checkAmmo && IsProtectedAmmo(item, from))
+            if (checkAmmo)
             {
-                return true;
+                var ammoReason = GetAmmoBlockReason(item, from);
+                if (ammoReason != LootLockReason.None && StopAfter(ammoReason))
+                {
+                    return reasons;
+                }
             }
 
             var protectContents = AreContentsProtected(equippedSlot);
@@ -137,28 +166,52 @@ namespace HardcoreLoot.Patches
                         continue;
                     }
 
-                    if (protectContents || Plugin.magazines && child is Magazine && child != fittedMagazine || checkAmmo && IsProtectedAmmo(child, child.CurrentAddress))
+                    if (protectContents && StopAfter(LootLockReason.ContainerContents))
                     {
-                        return true;
+                        return reasons;
+                    }
+
+                    if (Plugin.magazines && child is Magazine && child != fittedMagazine && StopAfter(LootLockReason.ContainsMagazine))
+                    {
+                        return reasons;
+                    }
+
+                    if (checkAmmo)
+                    {
+                        var ammoReason = GetAmmoBlockReason(child, child.CurrentAddress) switch
+                        {
+                            LootLockReason.LooseAmmo => LootLockReason.ContainsLooseAmmo,
+                            LootLockReason.BoxedAmmo => LootLockReason.ContainsBoxedAmmo,
+                            _ => LootLockReason.None
+                        };
+                        if (ammoReason != LootLockReason.None && StopAfter(ammoReason))
+                        {
+                            return reasons;
+                        }
                     }
                 }
             }
 
             foreach (var parent in from.GetAllParentItems())
             {
-                if (Plugin.magazines && parent is Magazine)
+                if (Plugin.magazines && parent is Magazine && StopAfter(LootLockReason.Magazine))
                 {
-                    return true;
+                    return reasons;
                 }
 
                 var parentSlot = GetEquipmentSlot(parent.CurrentAddress, equipment);
-                if (AreContentsProtected(parentSlot) || parent is Weapon && IsLockedSlot(parentSlot, unlockedSlots))
+                if (AreContentsProtected(parentSlot) && StopAfter(LootLockReason.ContainerContents))
                 {
-                    return true;
+                    return reasons;
+                }
+
+                if (parent is Weapon && IsLockedSlot(parentSlot, unlockedSlots) && StopAfter(LootLockReason.WeaponSlot))
+                {
+                    return reasons;
                 }
             }
 
-            return false;
+            return reasons;
         }
 
         private static bool IsQuestTurnIn(Item item)
@@ -171,32 +224,32 @@ namespace HardcoreLoot.Patches
             return IsProtectedSlot(slotId) && (unlockedSlots == null || !unlockedSlots.Contains(slotId));
         }
 
-        private static bool IsProtectedAmmo(Item item, ItemAddress address)
+        private static LootLockReason GetAmmoBlockReason(Item item, ItemAddress address)
         {
             if (item is AmmoBox)
             {
-                return Plugin.boxedAmmo;
+                return Plugin.boxedAmmo ? LootLockReason.BoxedAmmo : LootLockReason.None;
             }
 
             if (item is not Ammo || address == null)
             {
-                return false;
+                return LootLockReason.None;
             }
 
             foreach (var parent in address.GetAllParentItems())
             {
                 if (parent is AmmoBox)
                 {
-                    return Plugin.boxedAmmo;
+                    return Plugin.boxedAmmo ? LootLockReason.BoxedAmmo : LootLockReason.None;
                 }
 
                 if (parent is Magazine || parent is Weapon)
                 {
-                    return false;
+                    return LootLockReason.None;
                 }
             }
 
-            return Plugin.looseAmmo;
+            return Plugin.looseAmmo ? LootLockReason.LooseAmmo : LootLockReason.None;
         }
         
         private static HashSet<string> RollUnlockedSlots(CorpseItemController owner)

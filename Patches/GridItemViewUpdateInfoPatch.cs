@@ -21,7 +21,7 @@ namespace HardcoreLoot.Patches
             var item = __instance.Item;
             if (__instance.IsSearched && item?.CurrentAddress is GridItemAddress)
             {
-                LootLockBadge.Show(__instance, item, __instance.RectTransform);
+                LootLockBadge.Show(__instance, item);
             }
         }
     }
